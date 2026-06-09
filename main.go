@@ -60,16 +60,59 @@ func (po PackingOrder) Mutate(rng *rand.Rand) {
 	po[i], po[j] = po[j], po[i]
 }
 
+// orderCrossover applies Order Crossover (OX) — preserves valid permutations.
+func orderCrossover(parent1, parent2 PackingOrder, rng *rand.Rand) PackingOrder {
+	n := len(parent1)
+	a := rng.Intn(n)
+	b := rng.Intn(n)
+	if a > b {
+		a, b = b, a
+	}
+	if a == b {
+		if b < n-1 {
+			b++
+		} else {
+			a--
+		}
+	}
+
+	child := make(PackingOrder, n)
+	inSegment := make(map[int]bool, b-a+1)
+	for i := a; i <= b; i++ {
+		child[i] = parent1[i]
+		inSegment[parent1[i]] = true
+	}
+
+	fill := make([]int, 0, n-(b-a+1))
+	for i := 0; i < n; i++ {
+		gene := parent2[(b+1+i)%n]
+		if !inSegment[gene] {
+			fill = append(fill, gene)
+		}
+	}
+
+	j := 0
+	for i := 0; i < n; i++ {
+		pos := (b + 1 + i) % n
+		if pos >= a && pos <= b {
+			continue
+		}
+		child[pos] = fill[j]
+		j++
+	}
+
+	return child
+}
+
 func (po PackingOrder) Crossover(Y eaopt.Genome, rng *rand.Rand) {
 	po2 := Y.(PackingOrder)
 	if len(po) < 2 {
 		return
 	}
-	point := rng.Intn(len(po)-1) + 1
-
-	for i := point; i < len(po); i++ {
-		po[i], po2[i] = po2[i], po[i]
-	}
+	c1 := orderCrossover(po, po2, rng)
+	c2 := orderCrossover(po2, po, rng)
+	copy(po, c1)
+	copy(po2, c2)
 }
 
 func (po PackingOrder) Clone() eaopt.Genome {
